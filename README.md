@@ -20,7 +20,7 @@
 
 ## What is this
 
-`fingerly_flutter` (`0.5.1`) is the Flutter binding to the Fingerly native iOS (`0.4.2`) and Android (`0.5.0`) SDKs, which do the collecting. You call `identify()` from Dart and get back a request ID and a visitor ID to send to your own backend, which decides what to do. [Fingerly](https://fingerly.io) is a device intelligence API that helps you protect signups, logins and payments from fraud and abuse.
+`fingerly_flutter` (`0.5.2`) is the Flutter binding to the Fingerly native iOS (`0.4.2`) and Android (`0.5.1`) SDKs, which do the collecting. You call `identify()` from Dart and get back a request ID and a visitor ID to send to your own backend, which decides what to do. [Fingerly](https://fingerly.io) is a device intelligence API that helps you protect signups, logins and payments from fraud and abuse.
 
 ## Getting started
 
@@ -29,7 +29,7 @@
 
    ```yaml
    dependencies:
-     fingerly_flutter: ^0.5.1
+     fingerly_flutter: ^0.5.2
    ```
 
 3. **Identify.**
@@ -202,7 +202,7 @@ Five statuses, never a hole: `ok`, `unsupported`, `blocked`, `timeout`, `error`.
 
 ## Native SDKs
 
-The iOS plugin calls the [iOS SDK](https://github.com/fingerly-io/sdk-ios) (`0.4.2`) and the Android plugin calls the Android SDK (`io.fingerly:fingerly:0.5.0`). Each is a method-channel handler that forwards to that SDK's `FingerlyBridge` and hops the result back to the platform thread.
+The iOS plugin calls the [iOS SDK](https://github.com/fingerly-io/sdk-ios) (`0.4.2`) and the Android plugin calls the Android SDK (`io.fingerly:fingerly:0.5.1`). Each is a method-channel handler that forwards to that SDK's `FingerlyBridge` and hops the result back to the platform thread.
 
 <details>
 <summary><b>iOS</b></summary>
@@ -218,7 +218,7 @@ The Play Integrity project number passed to `load` is ignored on iOS.
 <details>
 <summary><b>Android</b></summary>
 
-The plugin depends on `io.fingerly:fingerly:0.5.0` from Fingerly's Maven repository, `https://maven.fingerly.io`, and adds that repository to the build itself, so no host-project repository override is required.
+The plugin depends on `io.fingerly:fingerly:0.5.1` from Fingerly's Maven repository, `https://maven.fingerly.io`, and adds that repository to the build itself, so no host-project repository override is required.
 
 **Reinstalls on Android.** The Android SDK reads `ANDROID_ID` and sends it only as a SHA-256 digest keyed by your app's signing certificate (`identity.ssaid_digest`), never the value itself; it needs no permission and shows no prompt. The server uses it only for a report that hardware attestation verified on a device with a locked bootloader and a verified boot, so on such a phone a reinstall keeps its `visitorId` until a factory reset or a change of your app's signing key. Any other report is identified by its install ID alone, as on iOS, where a reinstall always starts with a new install ID. Answer "Device or other IDs" in your app's Play Data safety form accordingly.
 
@@ -227,7 +227,7 @@ The plugin depends on `io.fingerly:fingerly:0.5.0` from Fingerly's Maven reposit
 ```groovy
 // android/app/build.gradle
 dependencies {
-    implementation 'io.fingerly:fingerly-app-checks:0.5.0'
+    implementation 'io.fingerly:fingerly-app-checks:0.5.1'
 }
 ```
 
@@ -238,7 +238,7 @@ Without it, the report carries no installed-app fields and nothing about other a
 ```groovy
 // android/app/build.gradle
 dependencies {
-    implementation 'io.fingerly:fingerly-play-integrity:0.5.0'
+    implementation 'io.fingerly:fingerly-play-integrity:0.5.1'
 }
 ```
 
