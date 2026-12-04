@@ -633,6 +633,7 @@ void main() {
         Signal.rootApps: 'root_apps',
         Signal.rootedDevice: 'rooted_device',
         Signal.secondaryUserProfile: 'secondary_user_profile',
+        Signal.privateProfile: 'private_profile',
         Signal.simulator: 'simulator',
         Signal.tampering: 'tampering',
         Signal.tor: 'tor',
@@ -649,12 +650,12 @@ void main() {
         Signal.webTicketMissing: 'web_ticket_missing',
       };
 
-      expect(serverSignals, hasLength(75));
+      expect(serverSignals, hasLength(76));
       for (final entry in serverSignals.entries) {
         expect(entry.key, entry.value);
       }
       expect(Signal.values.toSet(), serverSignals.values.toSet());
-      expect(Signal.values, hasLength(75), reason: 'no duplicates');
+      expect(Signal.values, hasLength(76), reason: 'no duplicates');
       expect(Signal.values, isNot(contains('app_attest_key_churn')));
     });
 

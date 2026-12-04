@@ -129,6 +129,7 @@ abstract final class Signal {
   static const String probeErrors = 'probe_errors';
   static const String customRootCa = 'custom_root_ca';
   static const String secondaryUserProfile = 'secondary_user_profile';
+  static const String privateProfile = 'private_profile';
 
   /// Every signal the server reports today.
   static const List<String> values = [
@@ -207,5 +208,6 @@ abstract final class Signal {
     probeErrors,
     customRootCa,
     secondaryUserProfile,
+    privateProfile,
   ];
 }
