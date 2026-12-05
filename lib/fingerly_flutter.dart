@@ -3,10 +3,9 @@
 /// # This package collects nothing
 ///
 /// That is the design, not a limitation. Every signal worth having on a phone
-/// is unreachable from Dart: `lstat` on `/var/jb`, the dyld image list, the
-/// thread names Frida leaves behind, the `P_TRACED` flag, the DeviceCheck token
-/// Apple signs, the TLS chain the app was actually served. A method channel can
-/// reach none of them.
+/// is unreachable from Dart: the native integrity checks, the DeviceCheck
+/// token Apple signs, the TLS chain the app was actually served. A method
+/// channel can reach none of them.
 ///
 /// So a plugin that collected what it *could* reach from Dart would report a
 /// jailbroken, instrumented device as clean — which is worse than reporting

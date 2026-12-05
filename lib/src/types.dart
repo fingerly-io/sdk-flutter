@@ -1,7 +1,7 @@
 /// The shapes the native SDKs report in, as Dart.
 ///
 /// Matches the unified `v: 3` wire contract (`sdks/contract/v3-envelope.md`) and
-/// native `schema: 2` telemetry contract (`sdks/contract/native-report.md`).
+/// native `schema: 2` telemetry report.
 ///
 /// Everything here is immutable and everything parses defensively. The JSON
 /// arrives from a native SDK on a device the app does not control, and a
