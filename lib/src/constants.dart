@@ -32,15 +32,13 @@ abstract final class Confidence {
 /// The server's disposition of a check, in `IdentifyResult.state`.
 ///
 /// [enriched] when it was fully processed, [unavailable] when the network
-/// lookup could not run, so it was not scored. [pending] is a server-side event
-/// read's "not recorded yet"; an `identify()` answer is never pending.
+/// lookup could not run, so it was not scored.
 abstract final class EventState {
-  static const String pending = 'pending';
   static const String enriched = 'enriched';
   static const String unavailable = 'unavailable';
 
   /// Every state.
-  static const List<String> values = [pending, enriched, unavailable];
+  static const List<String> values = [enriched, unavailable];
 }
 
 /// Every signal group and raw detector the server reports.

@@ -119,7 +119,7 @@ switch (result.risk?.level) {
 | Constant | Members | Where it appears |
 | --- | --- | --- |
 | `SuspectLevel` | `low`, `medium`, `high` | `IdentifyRisk.level`. |
-| `EventState` | `enriched`, `unavailable`, `pending` | `IdentifyResult.state`. An answer is never `pending`, which only a server-side event read reports. |
+| `EventState` | `enriched`, `unavailable` | `IdentifyResult.state` |
 | `Signal` | Every signal group and detector the server reports, such as `Signal.jailbreak`, `Signal.instrumentationDetected` and `Signal.vpnPublic` | The groups of `signals` and the signals that fired in them, on the event your backend reads and in webhooks. The signals never reach the device. |
 | `Confidence` | `low`, `medium`, `high` | The `confidence` of a signal group, and of a signal that fired, on the event your backend reads. |
 | `ConsentState` | `granted`, `pending`, `denied` | An enum: `consent:` on `Fingerly.load`, `setConsent`, `consent` and `FingerlyConsentException.state`. |

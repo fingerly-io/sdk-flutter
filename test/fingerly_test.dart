@@ -704,8 +704,7 @@ void main() {
       expect(Confidence.medium, 'medium');
       expect(Confidence.high, 'high');
 
-      expect(EventState.values, ['pending', 'enriched', 'unavailable']);
-      expect(EventState.pending, 'pending');
+      expect(EventState.values, ['enriched', 'unavailable']);
       expect(EventState.enriched, 'enriched');
       expect(EventState.unavailable, 'unavailable');
 
