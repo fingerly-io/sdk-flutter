@@ -1093,7 +1093,7 @@ void main() {
       expect(
         podspec,
         contains(
-          "native_sha256  = '37fc57741817a2e8834e0cb2e13a415c73f9bd9970aea41304d2f28753ee7838'",
+          "native_sha256  = '07daefc1d2807a69d1225ec65fdfb723da1d9eba5e66f650109607e947b3eaff'",
         ),
       );
       expect(podspec, contains("native_team_id = 'XGXX88HRR5'"));
