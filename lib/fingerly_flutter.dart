@@ -141,9 +141,10 @@ class Fingerly {
   /// [playIntegrityCloudProjectNumber] is Android only: your Google Cloud
   /// project number, the one linked to the app in Play Console, to add Play
   /// Integrity verdicts to events (server ADR 0026). It takes effect only when
-  /// the app also links `io.fingerly:fingerly-play-integrity` and registers its
-  /// provider; without it the number is ignored and nothing fails. Ignored on
-  /// iOS. Null, the default, leaves Play Integrity off. Anything that is not a
+  /// the app also links `io.fingerly:fingerly-play-integrity`, or registers a
+  /// provider of its own; a number without either throws a [FingerlyException]
+  /// and keeps the previous configuration. Ignored on iOS. Null, the default,
+  /// leaves Play Integrity off. Anything that is not a
   /// positive number throws an [ArgumentError] before anything is configured.
   static Future<Fingerly> load({
     required String apiKey,

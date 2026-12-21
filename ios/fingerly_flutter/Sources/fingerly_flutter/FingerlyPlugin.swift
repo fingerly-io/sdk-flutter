@@ -126,10 +126,13 @@ public class FingerlyPlugin: NSObject, FlutterPlugin {
                 if let wait = error.userInfo["retryAfterMs"] as? NSNumber {
                     details["retryAfterMs"] = wait
                 }
+                // Native transport errors use the HTTP status as their code,
+                // which Dart preserves on `FingerlyException`. The server's own
+                // code in `userInfo` never takes its place; a failure with no
+                // response (`consent_required`, `delete_failed`) is named by it.
+                let named = error.code > 0 ? nil : error.userInfo["code"] as? String
                 result(FlutterError(
-                    // Native transport errors use the HTTP status as their
-                    // code, which Dart preserves on `FingerlyException`.
-                    code: error.userInfo["code"] as? String ?? "\(error.code)",
+                    code: named ?? "\(error.code)",
                     message: error.localizedDescription,
                     details: details.isEmpty ? nil : details
                 ))

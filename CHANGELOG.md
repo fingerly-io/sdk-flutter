@@ -12,6 +12,8 @@
   private visits that look alike and keep coming back.
 - Uses Android SDK 1.0.0 and iOS SDK 1.0.0.
 - From 1.0.0 the package follows semantic versioning.
+- On iOS, `FingerlyException.status` is the HTTP status whenever the server
+  answered.
 
 ## 0.5.3
 
