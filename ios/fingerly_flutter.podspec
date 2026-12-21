@@ -16,7 +16,7 @@ Pod::Spec.new do |s|
   # pin is what makes a changed file on the download host an install failure.
   # The team is the Apple team that must have signed the framework, a copy of
   # the pin in the iOS SDK's scripts/signing-team.sh.
-  native_version = '0.4.2'
+  native_version = '1.0.0'
   native_sha256  = '37fc57741817a2e8834e0cb2e13a415c73f9bd9970aea41304d2f28753ee7838'
   native_team_id = 'XGXX88HRR5'
   native_url     = "https://maven.fingerly.io/ios/Fingerly-#{native_version}.xcframework.zip"
@@ -26,7 +26,7 @@ Pod::Spec.new do |s|
   # macOS filesystem; naming this pod `fingerly` makes the native target depend on
   # itself and prevents every Flutter iOS application from compiling.
   s.name             = 'fingerly_flutter'
-  s.version          = '0.5.3'
+  s.version          = '1.0.0'
   s.summary          = 'Device intelligence and fraud signals for Flutter.'
   s.description      = <<~DESC
     The Flutter binding for the Fingerly fraud detection platform. Calls the

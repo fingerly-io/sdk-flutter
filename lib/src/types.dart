@@ -38,18 +38,6 @@ List<Map<String, dynamic>> _maps(Object? value) => value is List
     ? value.map(_map).whereType<Map<String, dynamic>>().toList(growable: false)
     : const <Map<String, dynamic>>[];
 
-List<IdentifyTrigger>? _triggers(Object? value) {
-  if (value is! List) return null;
-  final out = <IdentifyTrigger>[];
-  for (final item in value) {
-    final map = _map(item);
-    if (map == null) continue;
-    final parsed = IdentifyTrigger.tryFromJson(map);
-    if (parsed != null) out.add(parsed);
-  }
-  return List<IdentifyTrigger>.unmodifiable(out);
-}
-
 /// Configuration passed to `Fingerly.configure` / `Fingerly.load`.
 class FingerlyConfig {
   const FingerlyConfig({
@@ -119,38 +107,6 @@ enum ConsentState {
         'denied' => ConsentState.denied,
         _ => null,
       };
-}
-
-/// One active risk trigger (`IdentifyTriggerOut` in OpenAPI).
-class IdentifyTrigger {
-  const IdentifyTrigger({
-    required this.signal,
-    this.group,
-    this.weight,
-    this.confidence,
-  });
-
-  /// The raw detector that fired, such as [Signal.vpnPublic]. Compare it
-  /// with a [Signal] member; a signal a newer server adds arrives unchanged.
-  final String signal;
-
-  /// The group [signal] is reported under, such as [Signal.vpn].
-  final String? group;
-  final int? weight;
-
-  /// How sure the server is, a [Confidence] member.
-  final String? confidence;
-
-  static IdentifyTrigger? tryFromJson(Map<String, dynamic> json) {
-    final signal = _string(json['signal']);
-    if (signal == null || signal.isEmpty) return null;
-    return IdentifyTrigger(
-      signal: signal,
-      group: _string(json['group']),
-      weight: _int(json['weight']),
-      confidence: _string(json['confidence']),
-    );
-  }
 }
 
 /// What one source reported.
@@ -368,104 +324,129 @@ class SignalReport {
       );
 }
 
-/// What `identify()` resolves with (`schemas.IdentifyOut` in v3).
+/// Who the visitor is, as an identification answer says it (`visitor` in
+/// `IdentifyOut`).
+class IdentifyVisitor {
+  const IdentifyVisitor({
+    required this.id,
+    required this.identifiable,
+    required this.isNew,
+    required this.confidence,
+  });
+
+  /// The answer that names no visitor.
+  static const IdentifyVisitor none = IdentifyVisitor(
+    id: null,
+    identifiable: false,
+    isNew: false,
+    confidence: 0,
+  );
+
+  /// The stable project-scoped visitor ID, or null when the answer names no
+  /// visitor: whenever [identifiable] is `false`, and on a replay whose stored
+  /// record holds no verdict.
+  final String? id;
+
+  /// `false` when the report carried too little independent evidence to
+  /// identify a device.
+  final bool identifiable;
+
+  /// `true` only when this answer created the visitor; always `false` when
+  /// [id] is null.
+  final bool isNew;
+
+  /// How sure the match is, 0 to 100; `0` when [id] is null.
+  final int confidence;
+
+  /// Reads the bridge's `visitor` object. An ID is a non-empty string or null,
+  /// and an answer that names no visitor has `isNew: false` and
+  /// `confidence: 0`. A missing or mistyped member reads as absent.
+  factory IdentifyVisitor.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return none;
+    final rawId = _string(json['id']);
+    final id = rawId == null || rawId.isEmpty ? null : rawId;
+    return IdentifyVisitor(
+      id: id,
+      identifiable: _bool(json['identifiable']) ?? false,
+      isNew: id != null && (_bool(json['isNew']) ?? false),
+      confidence: id == null ? 0 : (_int(json['confidence']) ?? 0),
+    );
+  }
+}
+
+/// The risk verdict of an identification answer (`risk` in `IdentifyOut`).
+class IdentifyRisk {
+  const IdentifyRisk({required this.score, required this.level});
+
+  /// Weighted sum of the signals that fired, under the project's weights.
+  final int score;
+
+  /// The band [score] falls in, a [SuspectLevel] member such as
+  /// [SuspectLevel.high]; a level a newer server adds arrives unchanged.
+  final String level;
+
+  /// Reads the bridge's `risk` object, or null unless it carries both a score
+  /// and a level.
+  static IdentifyRisk? tryFromJson(Map<String, dynamic>? json) {
+    if (json == null) return null;
+    final score = _int(json['score']);
+    final level = _string(json['level']);
+    if (score == null || level == null || level.isEmpty) return null;
+    return IdentifyRisk(score: score, level: level);
+  }
+}
+
+/// What `identify()` resolves with: the server's identification answer
+/// (`IdentifyOut`) and the report that was sent.
 class IdentifyResult {
   const IdentifyResult({
     required this.requestId,
-    required this.visitorId,
-    required this.visitorIsNew,
-    required this.visitorConfidence,
-    required this.identifiable,
-    required this.duplicate,
     required this.state,
-    required this.reason,
-    required this.suspectScore,
-    required this.suspectLevel,
-    this.triggers,
+    required this.duplicate,
+    required this.visitor,
+    required this.risk,
     required this.report,
   });
 
   /// Unique event identifier assigned by the server.
   final String requestId;
 
-  /// Stable project-scoped visitor identifier, or `""` whenever
-  /// [identifiable] is `false` (Option B), the report came from a genuine
-  /// embedded WebView, or an unmatched report was withheld.
-  final String visitorId;
-
-  /// `true` only when a new visitor row was minted; always `false` when
-  /// [visitorId] is empty.
-  final bool visitorIsNew;
-
-  /// How sure the server is of [visitorId], 0 to 100 (`0` when [visitorId] is
-  /// `""`). Null when the native bridge omitted it.
-  final int? visitorConfidence;
-
-  /// `false` when the report carried too little independent signal to identify
-  /// a device.
-  final bool identifiable;
-
-  /// `true` when this submission replayed a cached verdict under the same
-  /// `Idempotency-Key`.
-  final bool duplicate;
-
   /// The server's disposition of the check, [EventState.enriched] or
-  /// [EventState.unavailable]. Empty when the native bridge omitted it.
+  /// [EventState.unavailable] when the network lookup could not run. Empty
+  /// when the native bridge omitted it.
   final String state;
 
-  /// Why, when [state] needs explaining. Empty when omitted.
-  final String reason;
+  /// `true` when this submission replayed the stored answer of an earlier one
+  /// sent under the same `Idempotency-Key`.
+  final bool duplicate;
 
-  /// The server's score, or null when unscored or hidden by `hide_client_score`.
+  /// Who the visitor is. [IdentifyVisitor.id] is null whenever the answer
+  /// names no visitor.
+  final IdentifyVisitor visitor;
+
+  /// The score and its band, or null when the event is unscored or the SDK
+  /// key hides the score from apps.
   ///
-  /// Null and 0 are different answers: 0 is "scored, nothing fired". Do not
-  /// collapse them with `?? 0` — that turns an unknown into a clean one.
-  final int? suspectScore;
-
-  /// The score as a band, a [SuspectLevel] member such as
-  /// [SuspectLevel.high]. Null whenever [suspectScore] is null.
-  final String? suspectLevel;
-
-  /// Active risk signals and weights when returned by the caller's audience
-  /// (omitted / null on public keys and standard native bridges).
-  final List<IdentifyTrigger>? triggers;
+  /// Null and a score of 0 are different answers: 0 is "scored, nothing
+  /// fired". Do not read null as 0; that turns an unknown into a clean one.
+  final IdentifyRisk? risk;
 
   /// The raw client report that was collected and submitted.
   final SignalReport report;
 
-  factory IdentifyResult.fromJson(Map<String, dynamic> json) {
-    final rawIdentifiable = _bool(json['identifiable']);
-    final rawVisitorId =
-        _string(json['visitorId']) ?? _string(json['visitor_id']) ?? '';
-    final identifiable = rawIdentifiable ?? rawVisitorId.isNotEmpty;
-    // Option B: unidentifiable submissions never expose a visitorId.
-    final visitorId = rawIdentifiable == false ? '' : rawVisitorId;
-    final rawVisitorIsNew =
-        _bool(json['visitorIsNew']) ?? _bool(json['visitor_is_new']) ?? false;
-    final suspectScore =
-        _int(json['suspectScore']) ?? _int(json['suspect_score']);
-    final rawSuspectLevel =
-        _string(json['suspectLevel']) ?? _string(json['suspect_level']);
-
-    return IdentifyResult(
-      requestId:
-          _string(json['requestId']) ?? _string(json['request_id']) ?? '',
-      visitorId: visitorId,
-      visitorIsNew: visitorId.isEmpty ? false : rawVisitorIsNew,
-      visitorConfidence:
-          _int(json['visitorConfidence']) ?? _int(json['visitor_confidence']),
-      identifiable: identifiable,
-      duplicate: _bool(json['duplicate']) ?? false,
-      state: _string(json['state']) ?? '',
-      reason: _string(json['reason']) ?? '',
-      suspectScore: suspectScore,
-      suspectLevel: suspectScore == null ? null : rawSuspectLevel,
-      triggers: _triggers(json['triggers']),
-      report: SignalReport.fromJson(
-        _map(json['report']) ?? const <String, dynamic>{},
-      ),
-    );
-  }
+  /// Reads the grouped bridge JSON the native SDKs hand over:
+  /// `{requestId, state, duplicate, visitor, risk, report}`. Keys this
+  /// version does not know are ignored.
+  factory IdentifyResult.fromJson(Map<String, dynamic> json) => IdentifyResult(
+        requestId: _string(json['requestId']) ?? '',
+        state: _string(json['state']) ?? '',
+        duplicate: _bool(json['duplicate']) ?? false,
+        visitor: IdentifyVisitor.fromJson(_map(json['visitor'])),
+        risk: IdentifyRisk.tryFromJson(_map(json['risk'])),
+        report: SignalReport.fromJson(
+          _map(json['report']) ?? const <String, dynamic>{},
+        ),
+      );
 }
 
 /// A failure the caller can act on.

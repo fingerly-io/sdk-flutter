@@ -2,13 +2,13 @@
 ///
 /// Each class holds `static const String` members, so a field keeps its plain
 /// `String` type and a value a newer server adds still arrives unchanged:
-/// compare with `result.suspectLevel == SuspectLevel.high`, or use the members
+/// compare with `result.risk?.level == SuspectLevel.high`, or use the members
 /// as `case` labels in a `switch` with a default. A member is its value in
 /// lowerCamelCase, word by word (`fingerprint_suppressed` is
 /// [Signal.fingerprintSuppressed]), the same names as the other Fingerly SDKs.
 library;
 
-/// The score as a band, in `IdentifyResult.suspectLevel`.
+/// The score as a band, in `IdentifyRisk.level`.
 abstract final class SuspectLevel {
   static const String low = 'low';
   static const String medium = 'medium';
@@ -18,7 +18,8 @@ abstract final class SuspectLevel {
   static const List<String> values = [low, medium, high];
 }
 
-/// How sure the server is of a finding, in `IdentifyTrigger.confidence`.
+/// How sure the server is of a finding: the `confidence` of a signal group,
+/// and of a signal that fired, on the event your backend reads.
 abstract final class Confidence {
   static const String low = 'low';
   static const String medium = 'medium';
@@ -42,13 +43,12 @@ abstract final class EventState {
   static const List<String> values = [pending, enriched, unavailable];
 }
 
-/// Every signal group and raw detector the server reports, in
-/// `IdentifyTrigger.signal` and `IdentifyTrigger.group`.
+/// Every signal group and raw detector the server reports.
 ///
-/// A trigger's `signal` is a raw detector, such as [vpnPublic]; its `group` is
-/// the group it is reported under, such as [vpn]. The signals reach an app only
-/// when its key's audience receives triggers; the event your backend reads
-/// carries them as well.
+/// A signal group, such as [vpn], is a key of an event's `signals`; a raw
+/// signal, such as [vpnPublic], is one that fired inside a group. The signals
+/// never reach the device: the event your backend reads and the webhooks carry
+/// them.
 abstract final class Signal {
   static const String tor = 'tor';
   static const String datacenterProxy = 'datacenter_proxy';
@@ -99,8 +99,8 @@ abstract final class Signal {
   static const String deviceActivityHigh = 'device_activity_high';
   static const String deviceActivityVeryHigh = 'device_activity_very_high';
   static const String mitmAttack = 'mitm_attack';
-  static const String fridaDetected = 'frida_detected';
-  static const String frida = 'frida';
+  static const String instrumentationDetected = 'instrumentation_detected';
+  static const String instrumentation = 'instrumentation';
   static const String browserTampering = 'browser_tampering';
   static const String tampering = 'tampering';
   static const String antidetectBrowser = 'antidetect_browser';
@@ -118,6 +118,7 @@ abstract final class Signal {
   static const String highActivity = 'high_activity';
   static const String incognitoMode = 'incognito_mode';
   static const String incognito = 'incognito';
+  static const String privateRecurrence = 'private_recurrence';
   static const String privacySettings = 'privacy_settings';
   static const String embeddedWebView = 'embedded_web_view';
   static const String activeCall = 'active_call';
@@ -178,8 +179,8 @@ abstract final class Signal {
     deviceActivityHigh,
     deviceActivityVeryHigh,
     mitmAttack,
-    fridaDetected,
-    frida,
+    instrumentationDetected,
+    instrumentation,
     browserTampering,
     tampering,
     antidetectBrowser,
@@ -197,6 +198,7 @@ abstract final class Signal {
     highActivity,
     incognitoMode,
     incognito,
+    privateRecurrence,
     privacySettings,
     embeddedWebView,
     activeCall,

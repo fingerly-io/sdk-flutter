@@ -89,7 +89,7 @@ class Fingerly {
   const Fingerly._();
 
   /// The Flutter plugin package version (`pubspec.yaml`).
-  static const String pluginVersion = '0.5.3';
+  static const String pluginVersion = '1.0.0';
 
   /// Configure the SDK from a [FingerlyConfig] and return a client.
   ///
@@ -179,9 +179,11 @@ class Fingerly {
 
   /// Collect and submit a single-pass `v: 3` identification.
   ///
-  /// Returns the server's answer, not a receipt for one. When
-  /// [IdentifyResult.identifiable] is `false`, [IdentifyResult.visitorId] is
-  /// `""` and [IdentifyResult.visitorIsNew] is `false` (Option B). To inspect
+  /// Returns the server's answer, not a receipt for one: the request ID, the
+  /// state, the [IdentifyResult.visitor] and the [IdentifyResult.risk]. When
+  /// [IdentifyVisitor.identifiable] is `false`, [IdentifyVisitor.id] is null
+  /// and [IdentifyVisitor.isNew] is `false`. [IdentifyResult.risk] is null
+  /// when the check was not scored or the key hides the score. To inspect
   /// local device signals without submitting to the server, call [collect].
   ///
   /// Pass `automatic: true` for a call the app makes on its own rather than
@@ -225,11 +227,11 @@ class Fingerly {
   /// attestation key state (`Application Support/io.fingerly.sdk/` container
   /// files and App Attest key state on iOS; the `install_id` record and
   /// persistent `AndroidKeyStore` v3 ECDSA signing key on Android). On iOS a
-  /// future re-consented session starts unlinked from any prior `visitorId`.
+  /// future re-consented session starts unlinked from any prior visitor ID.
   /// On Android, also have your backend call the management API's "Erase a
   /// visitor": until then, on a phone that passes hardware attestation, the
   /// `ANDROID_ID` digest can still lead the next report back to the old
-  /// `visitorId`.
+  /// visitor ID.
   ///
   /// Do **not** call this method during routine sign-out, user switching, or
   /// session rotation: unnecessary resets force hardware key re-attestation and

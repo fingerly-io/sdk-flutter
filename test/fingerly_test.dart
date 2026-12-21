@@ -57,17 +57,18 @@ Map<String, Object?> _report() => {
       },
     };
 
+/// The grouped bridge JSON the 1.0.0 native SDKs hand over.
 Map<String, Object?> _identifyResult() => {
       'requestId': 'req_123',
-      'visitorId': 'visitor_123',
-      'visitorIsNew': true,
-      'visitorConfidence': 92,
-      'identifiable': true,
-      'duplicate': false,
       'state': 'enriched',
-      'reason': '',
-      'suspectScore': 16,
-      'suspectLevel': 'medium',
+      'duplicate': false,
+      'visitor': {
+        'id': 'visitor_123',
+        'identifiable': true,
+        'isNew': true,
+        'confidence': 92,
+      },
+      'risk': {'score': 16, 'level': 'medium'},
       'report': _report(),
     };
 
@@ -391,7 +392,7 @@ void main() {
     });
   });
 
-  group('v3 IdentifyResult & Option B contract', () {
+  group('v3 IdentifyResult & the grouped answer', () {
     test('identify forwards options and decodes the complete native result',
         () async {
       messenger.setMockMethodCallHandler(_channel, (call) async {
@@ -410,15 +411,14 @@ void main() {
       final result = await client.identify(tag: 'checkout');
 
       expect(result.requestId, 'req_123');
-      expect(result.visitorId, 'visitor_123');
-      expect(result.visitorIsNew, isTrue);
-      expect(result.visitorConfidence, 92);
-      expect(result.identifiable, isTrue);
-      expect(result.duplicate, isFalse);
       expect(result.state, 'enriched');
-      expect(result.suspectScore, 16);
-      expect(result.suspectLevel, 'medium');
-      expect(result.triggers, isNull);
+      expect(result.duplicate, isFalse);
+      expect(result.visitor.id, 'visitor_123');
+      expect(result.visitor.identifiable, isTrue);
+      expect(result.visitor.isNew, isTrue);
+      expect(result.visitor.confidence, 92);
+      expect(result.risk?.score, 16);
+      expect(result.risk?.level, 'medium');
       expect(result.report.schema, 2);
       expect(result.report.sources['hardware']?.status, SignalStatus.ok);
       expect(result.report.sources['attest']?.reason, 'simulator');
@@ -430,140 +430,170 @@ void main() {
       expect(result.report.integrity.gotSlots?.single.symbol, 'lstat');
     });
 
-    test(
-        'Option B: visitorId is empty and visitorIsNew is false when identifiable is false',
-        () {
-      final unidentifiable = IdentifyResult.fromJson({
-        'requestId': 'req_unid_1',
-        'identifiable': false,
-        'visitorId': '',
-        'visitorIsNew': false,
-        'visitorConfidence': 0,
+    // The bridge JSON of each grouped answer the server can give
+    // (`identify_client*` in contract/fixtures.json), as the native SDK hands
+    // it on.
+    const visitor = <String, Object?>{
+      'id': 'X9pL2mRc7KvT4bQw8NdF',
+      'identifiable': true,
+      'isNew': false,
+      'confidence': 96,
+    };
+    const noVisitor = <String, Object?>{
+      'id': null,
+      'identifiable': false,
+      'isNew': false,
+      'confidence': 0,
+    };
+    final answers = <String, Map<String, Object?>>{
+      'an identified, scored visitor': {
         'duplicate': false,
-        'state': 'enriched',
-        'suspectScore': 15,
-        'suspectLevel': 'medium',
-        'report': _report(),
-      });
-
-      expect(unidentifiable.identifiable, isFalse);
-      expect(unidentifiable.visitorId, '');
-      expect(unidentifiable.visitorIsNew, isFalse);
-      expect(unidentifiable.visitorConfidence, 0);
-
-      // Even if a stale or malformed payload supplied a non-empty visitorId or
-      // visitorIsNew: true while identifiable == false, Option B enforces "".
-      final enforced = IdentifyResult.fromJson({
-        'request_id': 'req_unid_2',
-        'identifiable': false,
-        'visitor_id': 'stale_visitor',
-        'visitor_is_new': true,
-        'visitor_confidence': 0,
-        'state': 'enriched',
-      });
-
-      expect(enforced.requestId, 'req_unid_2');
-      expect(enforced.identifiable, isFalse);
-      expect(enforced.visitorId, '');
-      expect(enforced.visitorIsNew, isFalse);
-      expect(enforced.visitorConfidence, 0);
-    });
-
-    test('visitorIsNew is always false whenever visitorId is empty', () {
-      final withheld = IdentifyResult.fromJson({
-        'requestId': 'req_webview',
-        'identifiable': true,
-        'visitorId': '',
-        'visitorIsNew': true,
-        'visitorConfidence': 0,
-        'state': 'enriched',
-      });
-
-      expect(withheld.identifiable, isTrue);
-      expect(withheld.visitorId, '');
-      expect(withheld.visitorIsNew, isFalse);
-    });
-
-    test('duplicate is a non-nullable bool preserving replayed verdicts', () {
-      final replayed = IdentifyResult.fromJson({
-        'requestId': 'req_dup',
-        'visitorId': '',
-        'identifiable': false,
+        'visitor': visitor,
+        'risk': {'score': 12, 'level': 'low'},
+      },
+      'a native answer that scored high': {
+        'duplicate': false,
+        'visitor': visitor,
+        'risk': {'score': 46, 'level': 'high'},
+      },
+      'a hidden score': {'duplicate': false, 'visitor': visitor, 'risk': null},
+      'an unidentifiable visitor': {
+        'duplicate': false,
+        'visitor': noVisitor,
+        'risk': {'score': 12, 'level': 'low'},
+      },
+      'a replay': {
         'duplicate': true,
-        'state': 'enriched',
+        'visitor': visitor,
+        'risk': {'score': 12, 'level': 'low'},
+      },
+      'a replay with no stored verdict': {
+        'duplicate': true,
+        'visitor': noVisitor,
+        'risk': null,
+      },
+    };
+    for (final entry in answers.entries) {
+      test('reads the grouped bridge JSON of ${entry.key}', () {
+        final bridged = <String, Object?>{
+          'requestId': '01a0a84b-e6a2-7c09-9f51-0b3d7a26c8e4',
+          'state': 'enriched',
+          ...entry.value,
+          'report': _report(),
+        };
+        // Through JSON, as the channel carries it.
+        final result = IdentifyResult.fromJson(
+            jsonDecode(jsonEncode(bridged)) as Map<String, dynamic>);
+        final wantVisitor = entry.value['visitor']! as Map<String, Object?>;
+        final wantRisk = entry.value['risk'] as Map<String, Object?>?;
+
+        expect(result.requestId, '01a0a84b-e6a2-7c09-9f51-0b3d7a26c8e4');
+        expect(result.state, EventState.enriched);
+        expect(result.duplicate, entry.value['duplicate']);
+        expect(result.visitor.id, wantVisitor['id']);
+        expect(result.visitor.identifiable, wantVisitor['identifiable']);
+        expect(result.visitor.isNew, wantVisitor['isNew']);
+        expect(result.visitor.confidence, wantVisitor['confidence']);
+        if (wantRisk == null) {
+          expect(result.risk, isNull);
+        } else {
+          expect(result.risk?.score, wantRisk['score']);
+          expect(result.risk?.level, wantRisk['level']);
+        }
+        expect(result.report.schema, 2);
       });
+    }
+
+    test('a null visitor id and a null risk read as null, never "" or 0', () {
+      final result = IdentifyResult.fromJson(_identifyResult()
+        ..['visitor'] = {
+          'id': null,
+          'identifiable': false,
+          'isNew': false,
+          'confidence': 0,
+        }
+        ..['risk'] = null);
+
+      expect(result.visitor.id, isNull);
+      expect(result.visitor.identifiable, isFalse);
+      expect(result.visitor.isNew, isFalse);
+      expect(result.visitor.confidence, 0);
+      expect(result.risk, isNull);
+    });
+
+    test('an empty id names no visitor, and then no new visitor or confidence',
+        () {
+      final result = IdentifyResult.fromJson(_identifyResult()
+        ..['visitor'] = {
+          'id': '',
+          'identifiable': true,
+          'isNew': true,
+          'confidence': 80,
+        });
+
+      expect(result.visitor.id, isNull);
+      expect(result.visitor.identifiable, isTrue);
+      expect(result.visitor.isNew, isFalse);
+      expect(result.visitor.confidence, 0);
+    });
+
+    test('a missing visitor and risk read as none, and duplicate as false', () {
       final fresh = IdentifyResult.fromJson({'requestId': 'req_fresh'});
 
-      expect(replayed.duplicate, isTrue);
-      expect(replayed.visitorId, '');
-      expect(replayed.visitorIsNew, isFalse);
       expect(fresh.duplicate, isFalse);
+      expect(fresh.state, '');
+      expect(fresh.visitor.id, isNull);
+      expect(fresh.visitor.identifiable, isFalse);
+      expect(fresh.visitor.isNew, isFalse);
+      expect(fresh.visitor.confidence, 0);
+      expect(fresh.risk, isNull);
     });
 
-    test('audience-gated suspectScore and suspectLevel stay null, never 0',
-        () async {
+    test('a hidden score is null and a score of 0 is an answer', () async {
       messenger.setMockMethodCallHandler(_channel, (call) async {
         if (call.method == 'configure') return null;
-        return jsonEncode(_identifyResult()
-          ..['suspectScore'] = null
-          ..['suspectLevel'] = null);
+        return jsonEncode(_identifyResult()..['risk'] = null);
       });
       final client = await Fingerly.load(
           apiKey: 'fly_pk_development_mobile', consent: ConsentState.granted);
 
       final result = await client.identify();
+      expect(result.risk, isNull);
 
-      expect(result.suspectScore, isNull);
-      expect(result.suspectLevel, isNull);
-
-      final zeroScored = IdentifyResult.fromJson(_identifyResult()
-        ..['suspectScore'] = 0
-        ..['suspectLevel'] = 'low');
-      expect(zeroScored.suspectScore, 0);
-      expect(zeroScored.suspectLevel, 'low');
-
-      // suspectLevel is always null whenever suspectScore is null.
-      final mismatched = IdentifyResult.fromJson(_identifyResult()
-        ..['suspectScore'] = null
-        ..['suspectLevel'] = 'low');
-      expect(mismatched.suspectScore, isNull);
-      expect(mismatched.suspectLevel, isNull);
+      final zeroScored = IdentifyResult.fromJson(
+          _identifyResult()..['risk'] = {'score': 0, 'level': 'low'});
+      expect(zeroScored.risk?.score, 0);
+      expect(zeroScored.risk?.level, 'low');
     });
 
-    test('decodes v3 triggers and compares them with the Signal constants', () {
+    test('a risk without both a score and a level is null', () {
+      for (final risk in <Object?>[
+        {'level': 'low'},
+        {'score': 12},
+        {'score': null, 'level': 'low'},
+        {'score': 12, 'level': ''},
+        {'score': '12', 'level': 'low'},
+        {'score': 12, 'level': 3},
+        'high',
+        12,
+      ]) {
+        final result =
+            IdentifyResult.fromJson(_identifyResult()..['risk'] = risk);
+        expect(result.risk, isNull, reason: '$risk');
+      }
+    });
+
+    test('carries no reason and no triggers, whatever the native side sends',
+        () {
       final result = IdentifyResult.fromJson(_identifyResult()
+        ..['reason'] = 'ip-database-not-loaded'
         ..['triggers'] = [
-          {
-            'signal': 'attestation_failed',
-            'group': 'attestation_failed',
-            'weight': 30,
-            'confidence': 'high',
-          },
-          {
-            'signal': 'vpn_public',
-            'group': 'vpn',
-            'weight': 0,
-            'confidence': 'medium',
-          },
-          {
-            'signal': 'future_server_signal',
-            'weight': 5,
-          },
-          'malformed-entry',
-          {'weight': 10},
+          {'signal': 'tampering', 'weight': 22},
         ]);
 
-      expect(result.triggers, hasLength(3));
-      expect(result.triggers![0].signal, Signal.attestationFailed);
-      expect(result.triggers![0].weight, 30);
-      expect(result.triggers![0].confidence, Confidence.high);
-      expect(result.triggers![1].signal, Signal.vpnPublic);
-      expect(result.triggers![1].group, Signal.vpn);
-      expect(result.triggers![1].weight, 0);
-      expect(result.triggers![1].confidence, Confidence.medium);
-      // A signal a newer server adds arrives unchanged.
-      expect(result.triggers![2].signal, 'future_server_signal');
-      expect(Signal.values, isNot(contains('future_server_signal')));
+      expect(result.requestId, 'req_123');
+      expect(result.visitor.id, 'visitor_123');
+      expect(result.risk?.score, 16);
     });
 
     test('Signal names every server signal group and detector', () {
@@ -597,13 +627,13 @@ void main() {
         Signal.emulator: 'emulator',
         Signal.fetchMetadataMissing: 'fetch_metadata_missing',
         Signal.fingerprintSuppressed: 'fingerprint_suppressed',
-        Signal.frida: 'frida',
-        Signal.fridaDetected: 'frida_detected',
         Signal.geoMismatch: 'geo_mismatch',
         Signal.highActivity: 'high_activity',
         Signal.identityObfuscated: 'identity_obfuscated',
         Signal.incognito: 'incognito',
         Signal.incognitoMode: 'incognito_mode',
+        Signal.instrumentation: 'instrumentation',
+        Signal.instrumentationDetected: 'instrumentation_detected',
         Signal.iosSimulator: 'ios_simulator',
         Signal.ipAbuser: 'ip_abuser',
         Signal.ipBlocklist: 'ip_blocklist',
@@ -618,6 +648,7 @@ void main() {
         Signal.playAppUnrecognized: 'play_app_unrecognized',
         Signal.playDeviceIntegrityFailed: 'play_device_integrity_failed',
         Signal.privacySettings: 'privacy_settings',
+        Signal.privateRecurrence: 'private_recurrence',
         Signal.probeErrors: 'probe_errors',
         Signal.proxy: 'proxy',
         Signal.remoteControl: 'remote_control',
@@ -650,13 +681,15 @@ void main() {
         Signal.webTicketMissing: 'web_ticket_missing',
       };
 
-      expect(serverSignals, hasLength(76));
+      expect(serverSignals, hasLength(77));
       for (final entry in serverSignals.entries) {
         expect(entry.key, entry.value);
       }
       expect(Signal.values.toSet(), serverSignals.values.toSet());
-      expect(Signal.values, hasLength(76), reason: 'no duplicates');
+      expect(Signal.values, hasLength(77), reason: 'no duplicates');
       expect(Signal.values, isNot(contains('app_attest_key_churn')));
+      expect(Signal.values, isNot(contains('frida')));
+      expect(Signal.values, isNot(contains('frida_detected')));
     });
 
     test('the level, confidence, state and consent constants match the server',
@@ -683,12 +716,11 @@ void main() {
     test('result fields compare and switch on the constants', () {
       final result = IdentifyResult.fromJson(_identifyResult()
         ..['state'] = 'enriched'
-        ..['suspectScore'] = 80
-        ..['suspectLevel'] = 'high');
+        ..['risk'] = {'score': 80, 'level': 'high'});
 
       expect(result.state, EventState.enriched);
-      expect(result.suspectLevel, SuspectLevel.high);
-      final band = switch (result.suspectLevel) {
+      expect(result.risk?.level, SuspectLevel.high);
+      final band = switch (result.risk?.level) {
         SuspectLevel.high => 'review',
         SuspectLevel.medium || SuspectLevel.low => 'allow',
         _ => 'not scored',
@@ -698,10 +730,10 @@ void main() {
       // Values a newer server adds reach the app unchanged.
       final newer = IdentifyResult.fromJson(_identifyResult()
         ..['state'] = 'state_from_a_newer_server'
-        ..['suspectScore'] = 50
-        ..['suspectLevel'] = 'level_from_a_newer_server');
+        ..['risk'] = {'score': 50, 'level': 'level_from_a_newer_server'});
       expect(newer.state, 'state_from_a_newer_server');
-      expect(newer.suspectLevel, 'level_from_a_newer_server');
+      expect(newer.risk?.score, 50);
+      expect(newer.risk?.level, 'level_from_a_newer_server');
     });
 
     test('identify forwards automatic and removes retired submit/tiers options',
@@ -753,7 +785,7 @@ void main() {
         (call) async => switch (call.method) {
               'configure' => null,
               'collect' => jsonEncode(_report()),
-              'sdkVersion' => '0.4.0',
+              'sdkVersion' => '1.0.0',
               _ => throw MissingPluginException(),
             });
 
@@ -763,7 +795,7 @@ void main() {
 
     expect(report.schema, 2);
     expect(report.elapsedMs, 42);
-    expect(await Fingerly.nativeVersion(), '0.4.0');
+    expect(await Fingerly.nativeVersion(), '1.0.0');
   });
 
   group('deleteStoredIdentity (GDPR erasure)', () {
@@ -834,7 +866,7 @@ void main() {
       }
       expect(
         readme,
-        contains('a reinstall keeps its `visitorId` until a factory reset'),
+        contains('a reinstall keeps its `visitor.id` until a factory reset'),
       );
       expect(source, isNot(contains('so a future\n  /// re-consented')));
     });
@@ -948,28 +980,41 @@ void main() {
       expect(outcome.status, SignalStatus.error);
     });
 
-    test('a result without reason and with unknown members still decodes', () {
+    test('a result with unknown members still decodes', () {
       final json = _identifyResult()
-        ..remove('reason')
         ..['next_attestation'] = {'challenge': 'chk_1'}
-        ..['somethingNew'] = {'nested': true};
+        ..['somethingNew'] = {'nested': true}
+        ..['visitor'] = {
+          'id': 'visitor_123',
+          'identifiable': true,
+          'isNew': true,
+          'confidence': 92,
+          'kind': 'device',
+          'firstSeenAt': '2026-12-01T00:00:00.000Z',
+        }
+        ..['risk'] = {'score': 16, 'level': 'medium', 'threshold': 40};
 
       final result = IdentifyResult.fromJson(json);
 
       expect(result.requestId, 'req_123');
-      expect(result.reason, '');
-      expect(result.suspectScore, 16);
+      expect(result.visitor.id, 'visitor_123');
+      expect(result.visitor.confidence, 92);
+      expect(result.risk?.score, 16);
+      expect(result.risk?.level, 'medium');
     });
 
     test('members of the wrong type read as missing instead of throwing', () {
       final result = IdentifyResult.fromJson({
         'requestId': 42,
-        'visitorIsNew': 'yes',
-        'visitorConfidence': '92',
-        'identifiable': 'true',
+        'state': false,
         'duplicate': 'no',
-        'suspectScore': 'high',
-        'triggers': 'not-a-list',
+        'visitor': {
+          'id': 7,
+          'isNew': 'yes',
+          'confidence': '92',
+          'identifiable': 'true',
+        },
+        'risk': {'score': 'high', 'level': 16},
         'report': {
           'schema': '2',
           'sources': {
@@ -991,14 +1036,19 @@ void main() {
       });
 
       expect(result.requestId, '');
-      expect(result.visitorId, '');
-      expect(result.visitorIsNew, isFalse);
-      expect(result.identifiable, isFalse);
+      expect(result.state, '');
       expect(result.duplicate, isFalse);
-      expect(result.visitorConfidence, isNull);
-      expect(result.suspectScore, isNull);
-      expect(result.triggers, isNull);
+      expect(result.visitor.id, isNull);
+      expect(result.visitor.isNew, isFalse);
+      expect(result.visitor.identifiable, isFalse);
+      expect(result.visitor.confidence, 0);
+      expect(result.risk, isNull);
       expect(result.report.schema, 0);
+
+      final notObjects = IdentifyResult.fromJson(
+          {'requestId': 'req_1', 'visitor': 'visitor_123', 'risk': 16});
+      expect(notObjects.visitor.id, isNull);
+      expect(notObjects.risk, isNull);
       expect(result.report.sources.keys, ['device']);
       expect(result.report.sources['device']!.value, isNull);
       expect(result.report.integrity.patchedNatives, isEmpty);
@@ -1029,18 +1079,18 @@ void main() {
     });
   });
 
-  group('0.5.3 version parity', () {
+  group('1.0.0 version parity', () {
     test(
-        'plugin, podspec, Package.swift, build.gradle, and docs agree on 0.5.3',
+        'plugin, podspec, Package.swift, build.gradle, and docs agree on 1.0.0',
         () {
-      expect(Fingerly.pluginVersion, '0.5.3');
+      expect(Fingerly.pluginVersion, '1.0.0');
 
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('version: 0.5.3'));
+      expect(pubspec, contains('version: 1.0.0'));
 
       final podspec = File('ios/fingerly_flutter.podspec').readAsStringSync();
-      expect(podspec, contains("native_version = '0.4.2'"));
-      expect(podspec, contains("s.version          = '0.5.3'"));
+      expect(podspec, contains("native_version = '1.0.0'"));
+      expect(podspec, contains("s.version          = '1.0.0'"));
       expect(
         podspec,
         contains(
@@ -1054,31 +1104,31 @@ void main() {
       expect(
         spm,
         contains(
-          '.package(url: "https://github.com/fingerly-io/sdk-ios", exact: "0.4.2")',
+          '.package(url: "https://github.com/fingerly-io/sdk-ios", exact: "1.0.0")',
         ),
       );
       expect(spm, contains('FINGERLY_XCFRAMEWORK_PATH'));
 
       final gradle = File('android/build.gradle').readAsStringSync();
-      expect(gradle, contains("version '0.5.3'"));
+      expect(gradle, contains("version '1.0.0'"));
       expect(gradle, contains('mavenLocal()'));
       // An app that leaves out the optional artifacts must still pass R8.
       expect(gradle, contains("consumerProguardFiles 'consumer-rules.pro'"));
       final rules = File('android/consumer-rules.pro').readAsStringSync();
       expect(rules, contains('-dontwarn io.fingerly.sdk.appchecks.**'));
       expect(rules, contains('-dontwarn io.fingerly.sdk.playintegrity.**'));
-      expect(gradle, contains("implementation 'io.fingerly:fingerly:0.5.2'"));
+      expect(gradle, contains("implementation 'io.fingerly:fingerly:1.0.0'"));
       expect(gradle,
-          contains("compileOnly 'io.fingerly:fingerly-app-checks:0.5.2'"));
+          contains("compileOnly 'io.fingerly:fingerly-app-checks:1.0.0'"));
       expect(gradle,
-          contains("compileOnly 'io.fingerly:fingerly-play-integrity:0.5.2'"));
+          contains("compileOnly 'io.fingerly:fingerly-play-integrity:1.0.0'"));
 
       final changelog = File('CHANGELOG.md').readAsStringSync();
-      expect(changelog, contains('## 0.5.3'));
+      expect(changelog, contains('## 1.0.0'));
 
       final readme = File('README.md').readAsStringSync();
-      expect(readme, contains('fingerly_flutter: ^0.5.3'));
-      expect(readme, contains('io.fingerly:fingerly:0.5.2'));
+      expect(readme, contains('fingerly_flutter: ^1.0.0'));
+      expect(readme, contains('io.fingerly:fingerly:1.0.0'));
       expect(readme, isNot(contains('io.fingerly:fingerly:0.4.0')));
     });
   });

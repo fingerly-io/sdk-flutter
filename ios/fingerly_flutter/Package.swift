@@ -43,7 +43,7 @@ let package = Package(
     ] + (localFrameworkPath == nil ? [
         // The public binary package, at the same native version the podspec
         // downloads, so both iOS paths ship the same framework.
-        .package(url: "https://github.com/fingerly-io/sdk-ios", exact: "0.4.2"),
+        .package(url: "https://github.com/fingerly-io/sdk-ios", exact: "1.0.0"),
     ] : []),
     targets: [
         .target(

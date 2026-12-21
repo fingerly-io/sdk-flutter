@@ -20,7 +20,7 @@
 
 ## What is this
 
-`fingerly_flutter` (`0.5.3`) is the Flutter binding to the Fingerly native iOS (`0.4.2`) and Android (`0.5.2`) SDKs, which do the collecting. You call `identify()` from Dart and get back a request ID and a visitor ID to send to your own backend, which decides what to do. [Fingerly](https://fingerly.io) is a device intelligence API that helps you protect signups, logins and payments from fraud and abuse.
+`fingerly_flutter` (`1.0.0`) is the Flutter binding to the Fingerly native iOS (`1.0.0`) and Android (`1.0.0`) SDKs, which do the collecting. You call `identify()` from Dart and get back a request ID and a visitor ID to send to your own backend, which decides what to do. [Fingerly](https://fingerly.io) is a device intelligence API that helps you protect signups, logins and payments from fraud and abuse.
 
 ## Getting started
 
@@ -29,7 +29,7 @@
 
    ```yaml
    dependencies:
-     fingerly_flutter: ^0.5.3
+     fingerly_flutter: ^1.0.0
    ```
 
 3. **Identify.**
@@ -68,13 +68,21 @@ Requires Flutter **3.10** or newer, iOS **13** or newer, and Android **5.0 (API
 
 The key is a **publishable** SDK key from the dashboard, and it is safe in a shipped binary: it is scoped to the app identifiers and, on production Android keys, the signing certificate SHA-256 digests you list. A **secret** key is refused when it arrives from a client.
 
-`identify()` collects and submits one identification. It resolves with what the server said: `requestId`, `visitorId` and, by default, `suspectScore` and `suspectLevel`, so there is no second call to make.
+`identify()` collects and submits one identification. It resolves with what the server said, an `IdentifyResult`, so there is no second call to make:
 
-- When `identifiable` is `false`, `visitorId` is `""` and `visitorIsNew` is `false`: the server never invents a visitor ID when the device signals are not enough. `visitorConfidence` can be `null` when the server did not say.
-- The score is a convenience for showing a result straight away. Each SDK key has a setting that hides it from apps, and then both fields are `null`, exactly as on a check nobody scored. An app cannot tell which it was, so read `null` as "no answer here", never as clean.
-- `triggers` lists the active risk signals and their weights when the key's audience receives them, and is `null` otherwise. Each `IdentifyTrigger` has the `signal` that fired and the `group` it is reported under, both compared with a `Signal` constant such as `Signal.attestationDowngrade` or `Signal.fingerprintSuppressed`, and a `confidence`, a `Confidence` constant.
-- The full signals behind a score are read on your backend, through the server-side event read by `requestId` or webhooks, or in the dashboard.
-- Send the `requestId` and `visitorId` to your own backend with the request they belong to, and let your backend decide: **the score in your hand came from a device you do not control**, and an app that branches on it locally is an app whose branch can be patched out.
+| Field | Type | What it is |
+| --- | --- | --- |
+| `requestId` | `String` | The event's ID. |
+| `state` | `String` | `EventState.enriched`, or `EventState.unavailable` when the network lookup could not run. |
+| `duplicate` | `bool` | `true` when this answer replayed an earlier one. |
+| `visitor` | `IdentifyVisitor` | `id` (`String?`, null when the answer names no visitor), `identifiable`, `isNew` and `confidence` (0 to 100). |
+| `risk` | `IdentifyRisk?` | `score` and `level`, or null when the check was not scored or the score is hidden from apps. |
+| `report` | `SignalReport` | The report that was sent. |
+
+- Whenever `visitor.identifiable` is `false`, `visitor.id` is null, `visitor.isNew` is `false` and `visitor.confidence` is `0`: the server never invents a visitor ID when the device signals are not enough.
+- `risk` is a convenience for showing a result straight away. Each SDK key has a setting that hides it from apps, and then `risk` is null, exactly as on a check nobody scored. An app cannot tell which it was, so read null as "no answer here", never as clean. A score of `0` is an answer: scored, and nothing fired.
+- The signals behind a score never reach the device. Read them on your backend, through the server-side event read by `requestId` or webhooks, or in the dashboard.
+- Send the `requestId` and `visitor.id` to your own backend with the request they belong to, and let your backend decide: **the score in your hand came from a device you do not control**, and an app that branches on it locally is an app whose branch can be patched out.
 
 | Option | What it does |
 | --- | --- |
@@ -96,7 +104,7 @@ if (result.state == EventState.unavailable) {
   // The network lookup could not run, so the check was not scored.
 }
 
-switch (result.suspectLevel) {
+switch (result.risk?.level) {
   case SuspectLevel.high:
     // Show a step-up screen while your backend makes the decision.
     break;
@@ -110,10 +118,10 @@ switch (result.suspectLevel) {
 
 | Constant | Members | Where it appears |
 | --- | --- | --- |
-| `SuspectLevel` | `low`, `medium`, `high` | `IdentifyResult.suspectLevel`. |
+| `SuspectLevel` | `low`, `medium`, `high` | `IdentifyRisk.level`. |
 | `EventState` | `enriched`, `unavailable`, `pending` | `IdentifyResult.state`. An answer is never `pending`, which only a server-side event read reports. |
-| `Signal` | Every signal group and detector the server reports, such as `Signal.jailbreak` and `Signal.vpnPublic` | `IdentifyTrigger.signal` and `IdentifyTrigger.group`, and the event your backend reads. |
-| `Confidence` | `low`, `medium`, `high` | `IdentifyTrigger.confidence`. |
+| `Signal` | Every signal group and detector the server reports, such as `Signal.jailbreak`, `Signal.instrumentationDetected` and `Signal.vpnPublic` | The groups of `signals` and the signals that fired in them, on the event your backend reads and in webhooks. The signals never reach the device. |
+| `Confidence` | `low`, `medium`, `high` | The `confidence` of a signal group, and of a signal that fired, on the event your backend reads. |
 | `ConsentState` | `granted`, `pending`, `denied` | An enum: `consent:` on `Fingerly.load`, `setConsent`, `consent` and `FingerlyConsentException.state`. |
 
 Each class also has `values`, the full list. Keep a `default` in a `switch` over one of them: the list grows when the server learns something new.
@@ -165,7 +173,7 @@ Every submission the native SDK sends carries the state it was collected under, 
 await Fingerly.deleteStoredIdentity();
 ```
 
-Deletes the install record the native SDK keeps on the device, including the install ID the server recognises it by, together with the local hardware attestation key state. Call it only when a user asks for their data to be erased or deletes their account, never on routine sign-out: each reset forces a fresh attestation key and a new install ID, and frequent resets on one device are themselves a risk signal. It needs no `load` and no consent, sends nothing, and completes once no record remains, including when there was none. It throws a `FingerlyException` when the delete fails. The next identification made with consent starts a new record. On iOS it gets an unlinked `visitorId`. On Android, have your backend also call the management API's "Erase a visitor" (`DELETE /api/v1/management/organizations/{organization_id}/visitors/{visitor_id}`): until then, on a phone that passes hardware attestation, the `ANDROID_ID` digest can still lead the next report back to the old `visitorId`. To stop identifying as well, set consent to `ConsentState.denied` first.
+Deletes the install record the native SDK keeps on the device, including the install ID the server recognises it by, together with the local hardware attestation key state. Call it only when a user asks for their data to be erased or deletes their account, never on routine sign-out: each reset forces a fresh attestation key and a new install ID, and frequent resets on one device are themselves a risk signal. It needs no `load` and no consent, sends nothing, and completes once no record remains, including when there was none. It throws a `FingerlyException` when the delete fails. The next identification made with consent starts a new record. On iOS it gets an unlinked `visitor.id`. On Android, have your backend also call the management API's "Erase a visitor" (`DELETE /api/v1/management/organizations/{organization_id}/visitors/{visitor_id}`): until then, on a phone that passes hardware attestation, the `ANDROID_ID` digest can still lead the next report back to the old `visitor.id`. To stop identifying as well, set consent to `ConsentState.denied` first.
 
 ## Errors
 
@@ -202,12 +210,12 @@ Five statuses, never a hole: `ok`, `unsupported`, `blocked`, `timeout`, `error`.
 
 ## Native SDKs
 
-The iOS plugin calls the [iOS SDK](https://github.com/fingerly-io/sdk-ios) (`0.4.2`) and the Android plugin calls the Android SDK (`io.fingerly:fingerly:0.5.2`). Each is a method-channel handler that forwards to that SDK's `FingerlyBridge` and hops the result back to the platform thread.
+The iOS plugin calls the [iOS SDK](https://github.com/fingerly-io/sdk-ios) (`1.0.0`) and the Android plugin calls the Android SDK (`io.fingerly:fingerly:1.0.0`). Each is a method-channel handler that forwards to that SDK's `FingerlyBridge` and hops the result back to the platform thread.
 
 <details>
 <summary><b>iOS</b></summary>
 
-The Flutter Swift package resolves `0.4.2` from `https://github.com/fingerly-io/sdk-ios`. With CocoaPods, `pod install` downloads the same framework from `https://maven.fingerly.io/ios/`, so nothing depends on the CocoaPods trunk. Both need network access on the first build only.
+The Flutter Swift package resolves `1.0.0` from `https://github.com/fingerly-io/sdk-ios`. With CocoaPods, `pod install` downloads the same framework from `https://maven.fingerly.io/ios/`, so nothing depends on the CocoaPods trunk. Both need network access on the first build only.
 
 The podspec pins both the framework's SHA-256 and the Apple team that must have signed it. A download is kept only when its checksum matches and the XCFramework and every slice carry a valid signature under an Apple-issued certificate naming that team. A framework already in place is kept only when its record names the pinned checksum and team and its signature still verifies. An empty or malformed pin fails the install.
 
@@ -218,16 +226,16 @@ The Play Integrity project number passed to `load` is ignored on iOS.
 <details>
 <summary><b>Android</b></summary>
 
-The plugin depends on `io.fingerly:fingerly:0.5.2` from Fingerly's Maven repository, `https://maven.fingerly.io`, and adds that repository to the build itself, so no host-project repository override is required.
+The plugin depends on `io.fingerly:fingerly:1.0.0` from Fingerly's Maven repository, `https://maven.fingerly.io`, and adds that repository to the build itself, so no host-project repository override is required.
 
-**Reinstalls on Android.** The Android SDK reads `ANDROID_ID` and sends it only as a SHA-256 digest keyed by your app's signing certificate (`identity.ssaid_digest`), never the value itself; it needs no permission and shows no prompt. The server uses it only for a report that hardware attestation verified on a device with a locked bootloader and a verified boot, so on such a phone a reinstall keeps its `visitorId` until a factory reset or a change of your app's signing key. Any other report is identified by its install ID alone, as on iOS, where a reinstall always starts with a new install ID. Answer "Device or other IDs" in your app's Play Data safety form accordingly.
+**Reinstalls on Android.** The Android SDK reads `ANDROID_ID` and sends it only as a SHA-256 digest keyed by your app's signing certificate (`identity.ssaid_digest`), never the value itself; it needs no permission and shows no prompt. The server uses it only for a report that hardware attestation verified on a device with a locked bootloader and a verified boot, so on such a phone a reinstall keeps its `visitor.id` until a factory reset or a change of your app's signing key. Any other report is identified by its install ID alone, as on iOS, where a reinstall always starts with a new install ID. Answer "Device or other IDs" in your app's Play Data safety form accordingly.
 
 **Installed-app checks are opt-in.** The checks for root managers, hooking frameworks and app cloners by package name ship in a separate artifact, `io.fingerly:fingerly-app-checks`, because Google Play treats the list of installed apps as personal and sensitive data. This plugin depends on `io.fingerly:fingerly` only. If your app can justify the package visibility in its Play review and wants these checks, add the artifact to your app's Android module, at the same version as `io.fingerly:fingerly`, and declare "App activity: Installed apps" in the Data safety form. The plugin finds the artifact and registers its provider on every `Fingerly.load`, so there is no native code to write:
 
 ```groovy
 // android/app/build.gradle
 dependencies {
-    implementation 'io.fingerly:fingerly-app-checks:0.5.2'
+    implementation 'io.fingerly:fingerly-app-checks:1.0.0'
 }
 ```
 
@@ -238,7 +246,7 @@ Without it, the report carries no installed-app fields and nothing about other a
 ```groovy
 // android/app/build.gradle
 dependencies {
-    implementation 'io.fingerly:fingerly-play-integrity:0.5.2'
+    implementation 'io.fingerly:fingerly-play-integrity:1.0.0'
 }
 ```
 
@@ -257,7 +265,7 @@ A provider of your own, registered from native code with `FingerlyBridge.setPlay
 <details>
 <summary><b>Working against a local native build</b></summary>
 
-For iOS, run `scripts/build-xcframework.sh` in the iOS checkout and set `FINGERLY_XCFRAMEWORK_PATH` to `build/Fingerly.xcframework` (or `build/Fingerly-0.4.2.xcframework.zip`), or unzip it into this package's `ios/Frameworks` directory. For Android, build the SDK's artifacts into your local Maven repository, which the plugin checks before Fingerly's repository:
+For iOS, run `scripts/build-xcframework.sh` in the iOS checkout and set `FINGERLY_XCFRAMEWORK_PATH` to `build/Fingerly.xcframework` (or `build/Fingerly-1.0.0.xcframework.zip`), or unzip it into this package's `ios/Frameworks` directory. For Android, build the SDK's artifacts into your local Maven repository, which the plugin checks before Fingerly's repository:
 
 ```sh
 cd ../android && ./gradlew publishToMavenLocal

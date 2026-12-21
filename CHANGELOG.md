@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0
+
+- `identify()` resolves with the grouped answer: `requestId`, `state`,
+  `duplicate`, `visitor` (`IdentifyVisitor`: `id`, which is null when the
+  answer names no visitor, `identifiable`, `isNew`, `confidence`), `risk`
+  (`IdentifyRisk`: `score` and `level`, or null when unscored or hidden) and
+  `report`.
+- `Signal.instrumentationDetected` and `Signal.instrumentation` name the
+  instrumentation group and its signal, and `Signal.privateRecurrence` names
+  private visits that look alike and keep coming back.
+- Uses Android SDK 1.0.0 and iOS SDK 1.0.0.
+- From 1.0.0 the package follows semantic versioning.
+
 ## 0.5.3
 
 - Uses Android SDK 0.5.2: fewer false alarms on ordinary phones and stronger
