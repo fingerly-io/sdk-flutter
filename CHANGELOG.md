@@ -11,6 +11,8 @@
   instrumentation group and its signal, and `Signal.privateRecurrence` names
   private visits that look alike and keep coming back.
 - Uses Android SDK 1.0.0 and iOS SDK 1.0.0.
+- Needs Flutter 3.32 or newer. The Android build applies the app's Kotlin plugin
+  where neither Flutter nor the Android Gradle Plugin does.
 - From 1.0.0 the package follows semantic versioning.
 - On iOS, `FingerlyException.status` is the HTTP status whenever the server
   answered.

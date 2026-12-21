@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://pub.dev/packages/fingerly_flutter"><img src="https://img.shields.io/pub/v/fingerly_flutter?style=flat-square" alt="pub.dev version"></a>
   <a href="https://github.com/fingerly-io/sdk-flutter/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Licence: Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/flutter-%E2%89%A53.10-blue?style=flat-square" alt="Flutter 3.10 or newer">
+  <img src="https://img.shields.io/badge/flutter-%E2%89%A53.32-blue?style=flat-square" alt="Flutter 3.32 or newer">
   <a href="https://docs.fingerly.io/docs/sdks/flutter"><img src="https://img.shields.io/badge/docs-docs.fingerly.io-informational?style=flat-square" alt="Documentation"></a>
 </p>
 
@@ -46,7 +46,7 @@
    // Send result.requestId to your backend and make the decision there.
    ```
 
-Requires Flutter **3.10** or newer, iOS **13** or newer, and Android **5.0 (API
+Requires Flutter **3.32** or newer, iOS **13** or newer, and Android **5.0 (API
 21)** or newer.
 
 ## Contents
@@ -292,8 +292,9 @@ Both platforms are implemented and compiled. The Dart contract has bridge, decod
 
 | | Minimum |
 | --- | --- |
-| Flutter | 3.10 |
-| Dart | 3.0 |
+| Flutter | 3.32 |
+| Dart | 3.8 |
+| Kotlin in the Android project | 2.1 |
 | iOS | 13 |
 | Android | 5.0 (API 21) |
 
